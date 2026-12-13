@@ -1,0 +1,607 @@
+
+
+
+                     MER-DOS 2.1  DISK FORMAT
+
+                      Reference description
+                   Revision 2, December 2026
+
+
+
+CONTENTS
+
+    1.  General
+    2.  The medium
+    3.  Logical organisation
+    4.  Disk map
+    5.  Track 0 and the boot sector
+    6.  Granule allocation table (GAT)
+    7.  Hash index table (HIT)
+    8.  Directory entries
+    9.  Password codes
+   10.  File formats
+   11.  Sector image files
+   12.  Disks written by MERDOS-TOOLS
+
+    A.  Worked examples
+    B.  Algorithms
+    C.  Status of this description
+
+
+
+1.  GENERAL
+
+MER-DOS is the disk operating system of the Mera-Elzab Meritum
+(Meritum I model 2 with the floppy disk interface). Its nucleus carries
+the notice
+
+        COPYRIGHT (c) 1984  BY P.P.Z.  I T M  KATOWICE, POLAND
+
+and its utilities FORMAT and BACKUP call themselves version 2.1. The
+system release described here is dated 85/11/11.
+
+The directory, the allocation of space and the file formats are those of
+TRSDOS 2.3 for the TRS-80 Model I. MER-DOS keeps that organisation
+unchanged and lays it over a double-density disk by renumbering the
+sectors (section 3). The terms granule, GAT and HIT are the TRSDOS
+terms.
+
+Conventions. Numbers are decimal unless followed by H (hexadecimal).
+Bits are numbered 7 (high) to 0. Two-byte values are stored low byte
+first. "Row" is defined in section 3.
+
+
+
+2.  THE MEDIUM
+
+    Diskette            5.25 inch, one side
+    Recording           MFM (double density)
+    Tracks              40, numbered 0..39
+    Sectors per track   18, numbered 1..18
+    Sector length       256 bytes
+    Capacity            40 x 18 x 256 = 184320 bytes
+
+Sector identification field: track number, head 0, sector number,
+length code 1.
+
+Data address mark: FBH (normal) on all sectors except the ten sectors of
+the directory, track 9 sectors 9..18, which are written with the deleted
+data mark F8H. The system reads the directory as deleted sectors; a
+copy of a disk must keep these marks.
+
+Sectors follow each other on a track with an interleave of 5:
+
+        1 12 5 16 9 2 13 6 17 10 3 14 7 18 11 4 15 8
+
+A sector not written since the disk was formatted holds E5H in all 256
+bytes.
+
+
+
+3.  LOGICAL ORGANISATION
+
+The system does not work in the tracks of the disk. It numbers all
+sectors of the disk in one sequence, the ROW, and divides that sequence
+into LOGICAL TRACKS of 10 sectors, each of two GRANULES of 5 sectors.
+
+        row            = disk track x 18 + (disk sector - 1)    0..719
+        logical track  = row div 10                             0..71
+        logical sector = row mod 10                             0..9
+        granule        = logical sector div 5                   0..1
+
+and back:
+
+        row         = logical track x 10 + logical sector
+        disk track  = row div 18
+        disk sector = row mod 18 + 1
+
+The granule (5 sectors, 1280 bytes) is the unit of allocation. The disk
+has 72 logical tracks = 144 granules.
+
+Every track number stored on the disk (boot sector, GAT, directory) is a
+logical track number.
+
+        logical track    rows         disk track/sector
+              0          0..9         0/1  .. 0/10
+              1          10..19       0/11 .. 1/2
+              2          20..29       1/3  .. 1/12
+             17          170..179     9/9  .. 9/18
+             71          710..719     39/9 .. 39/18
+
+
+
+4.  DISK MAP
+
+    Rows        Logical track   Contents
+    ---------   -------------   ---------------------------------------
+    0           0, granule 0    Boot sector
+    1..2                        Not used (E5H)
+    3..4                        Two GAT sector images (section 5)
+    5..19       0 granule 1,    SYS0/SYS, the resident nucleus
+                1
+    160..164    16, granule 0   SYS1/SYS
+    165..169    16, granule 1   SYS2/SYS
+    170         17              GAT sector
+    171         17              HIT sector
+    172..179    17              Directory entries, 8 sectors
+    180..184    18, granule 0   SYS3/SYS
+    185..189    18, granule 1   SYS4/SYS
+    190..194    19, granule 0   SYS5/SYS
+    195..209    19 granule 1,   SYS6/SYS
+                20
+    all others                  Files
+
+Rows 0..4 are the file BOOT/SYS, rows 170..179 the file DIR/SYS. Both
+have directory entries like any other file. The system occupies logical
+tracks 0, 1 and 16..20.
+
+The system files load as follows:
+
+        SYS0/SYS            400CH..4F28H    entry 4E00H
+        SYS1/SYS..SYS5/SYS  from 4E00H      (overlays; all load at the
+                                            same address)
+        SYS6/SYS            5200H..60D8H
+        user programs       normally from 5200H
+
+
+
+5.  TRACK 0 AND THE BOOT SECTOR
+
+Row 0 is the boot sector.
+
+    Byte    Contents
+    -----   -------------------------------------------------------
+    0       00H
+    1       FEH
+    2       Logical track number of the directory (11H = 17)
+    3..     Loader program. It holds the messages NO SYSTEM and
+            DISK ERROR.
+
+Rows 3 and 4 (disk track 0, sectors 4 and 5) each hold the image of a
+GAT sector of a newly made disk: disk name "MER-DOS ", date 85/11/11,
+empty AUTO command (0DH followed by spaces), version byte 21H, password
+code 42E0H. In row 3 logical tracks 0, 1 and 16..20 are marked
+allocated, in row 4 logical tracks 0..4 and 16..20.
+
+
+
+6.  GRANULE ALLOCATION TABLE (GAT)
+
+Row 170, the first sector of the directory track.
+
+    Byte       Contents
+    --------   ----------------------------------------------------
+    00H..5FH   Allocation table, one byte per logical track 0..95.
+                 bit 0 = 1   granule 0 allocated
+                 bit 1 = 1   granule 1 allocated
+                 bits 2..7   always 1
+               A track without free space reads FFH, an empty track
+               FCH. Bytes of tracks the disk does not have (72..95)
+               are FFH.
+    60H..BFH   Lock-out table, same form and same track numbering.
+               FCH = track available, FFH = track not available.
+               On a 40-track disk bytes 60H..A7H are FCH, the
+               others FFH.
+    C0H..CAH   FFH
+    CBH        Version of the system: 21H for 2.1
+    CCH..CDH   00H
+    CEH..CFH   Master password code of the disk (section 9).
+               FORMAT's standard: E0H 42H, the code of PASSWORD.
+    D0H..D7H   Disk name, 8 characters, space filled
+    D8H..DFH   Date, 8 characters, YY/MM/DD
+    E0H..FFH   AUTO command: text ended by 0DH. Behind the 0DH:
+               00H, spaces or remains of earlier text.
+
+The allocation table is the only record of free space. The sectors
+allocated in it are exactly those named by the directory entries.
+
+
+
+7.  HASH INDEX TABLE (HIT)
+
+Row 171, the second sector of the directory track. One byte for each
+directory entry:
+
+        00H         entry free
+        other       hash code of the file name in that entry
+
+The position of the byte in the sector is the DIRECTORY ENTRY CODE of
+the entry:
+
+        code = entry number in its sector (0..7) x 32
+               + number of the directory sector (0..7)
+
+Directory sector 0 is row 172. The first entries of the eight sectors
+therefore have codes 00H..07H, the second entries 20H..27H, and so on
+up to E0H..E7H. HIT bytes at other positions are 00H.
+
+The hash code is formed from the 11 name bytes of the entry (algorithm
+B.1). The table lets a name be found without reading every directory
+sector: only entries whose HIT byte equals the code of the wanted name
+need be compared.
+
+Exception: the entry of DIR/SYS (code 01H) carries the HIT byte 2CH,
+not the code of its name (C4H). TRSDOS 2.x does the same.
+
+
+
+8.  DIRECTORY ENTRIES
+
+Rows 172..179: eight sectors of eight entries of 32 bytes; 64 entries.
+A free entry is 32 bytes of 00H.
+
+    Byte     Contents
+    ------   ------------------------------------------------------
+    0        Attributes
+               bit 7      1 = extended entry (continuation of
+                          another entry)
+               bit 6      1 = system file
+               bit 5      not used (0)
+               bit 4      1 = entry in use
+               bit 3      1 = invisible
+               bits 2..0  protection level:
+                            0  full access      4  write
+                            1  kill             5  read
+                            2  rename           6  execute
+                            3  (not used)       7  no access
+    1        00H. In an extended entry: directory entry code of the
+             entry it continues.
+    2        00H
+    3        Number of bytes used in the last sector of the file;
+             00H = the whole sector
+    4        Logical record length; 00H = 256
+    5..12    File name, capital letters and digits, space filled
+    13..15   Extension, space filled; may be blank
+    16..17   Update password code   (4296H = no password)
+    18..19   Access password code   (4296H = no password)
+    20..21   Number of sectors of the file
+    22..29   Four extent fields of two bytes:
+               first byte    logical track of the extent
+               second byte   bits 7..5  first granule in that track
+                             bits 4..0  number of granules - 1
+             An extent may run on over following logical tracks.
+             FFH FFH = no extent; it ends the list.
+    30..31   FFH FFH = end, or FEH followed by the directory entry
+             code of an extended entry with further extents
+
+Length of a file in bytes:
+
+        byte 3 = 0:   sectors x 256
+        otherwise:    (sectors - 1) x 256 + byte 3
+
+The sectors of a file are those of its extents taken in order; granules
+allocated beyond the stated number of sectors are spare.
+
+Attribute bytes of the system files: BOOT/SYS 5EH, DIR/SYS 5DH,
+SYS0/SYS..SYS6/SYS 5FH. Ordinary files: 10H.
+
+Fixed entries: code 00H BOOT/SYS, 01H DIR/SYS, 02H..07H SYS0/SYS..
+SYS5/SYS, 20H SYS6/SYS. In the entries of BOOT/SYS and DIR/SYS bytes
+26..31 are 00H.
+
+File specification as typed:  NAME/EXT.PASSWORD:D  (D = drive number).
+
+
+
+9.  PASSWORD CODES
+
+A password is 1 to 8 characters. The disk does not hold it but a
+two-byte code computed from it (algorithm B.2). A given password is
+compared by computing its code.
+
+        no password (8 spaces)      4296H
+        PASSWORD                    42E0H
+
+Codes are held in the GAT sector (master password of the disk, bytes
+CEH..CFH) and in every directory entry (update password bytes 16..17,
+access password bytes 18..19). With the update password a file is open
+to everything; with the access password to what its protection level
+allows.
+
+The system files carry the codes 29EBH / 0E21H (SYS0..SYS6),
+7F60H / B21FH (BOOT/SYS) and 1DA7H / E5F9H (DIR/SYS).
+
+
+
+10.  FILE FORMATS
+
+10.1  Program files (/CMD, /SYS)
+
+A sequence of records. Each record: type byte, length byte, contents.
+
+    Type   Contents
+    ----   --------------------------------------------------------
+    01H    Load block. Length byte n: 00H, 01H, 02H stand for 256,
+           257, 258. Two bytes load address, then n - 2 bytes to
+           be stored from that address.
+    02H    Transfer address. Length 02H, two bytes: the address at
+           which the program is started. Loading ends here; what
+           follows in the last sector is not significant.
+    05H    Module name. Length 06H, six characters.
+    1FH    Comment. Length byte, text (the copyright notice at the
+           head of the system files).
+
+No other record types occur in the files of the system disk.
+
+10.2  BASIC programs
+
+    Byte 0       FFH
+    then, for each line:
+                 2 bytes   address of the next line in memory
+                 2 bytes   line number
+                 n bytes   text of the line, keywords as tokens
+                 1 byte    00H
+    end          2 bytes   00H 00H
+
+The addresses are those the program had in memory when it was saved;
+each differs from the one before by the length of the line. Programs
+are usually saved without an extension or with /BAS.
+
+10.3  Other files
+
+Data files have no structure imposed by the system. The record length
+byte (entry byte 4) is 00H for all files of the system disk.
+
+
+
+11.  SECTOR IMAGE FILES
+
+A sector image of a MER-DOS disk is the 720 sectors in the order of
+their rows: track 0 sectors 1..18, track 1 sectors 1..18, and so on.
+Length 184320 bytes. Row r begins at byte r x 256 of the file.
+
+Such a file does not record the deleted data marks of the directory
+(section 2). Whoever writes it back to a disk, or serves it to a
+Meritum, must supply them for track 9 sectors 9..18.
+
+The same file is a correct image of the JV1 kind used for the TRS-80
+Model I (256-byte sectors, 10 per track numbered 0..9, directory on
+track 17): JV1 track and sector are the logical track and logical
+sector of section 3. Read that way it is a TRSDOS 2.x disk of 72
+tracks.
+
+
+
+12.  DISKS WRITTEN BY MERDOS-TOOLS
+
+The program merdos-tools.py makes new disk images and puts files into
+images and deletes them (MANUAL.TXT). This section states what it
+writes. Everything in it follows sections 4 to 8; where those leave a
+choice, the choice is named here.
+
+12.1  A new disk
+
+    All 720 sectors     E5H
+    Rows 170..179       00H, then:
+    Row 170 (GAT)       allocation table: FCH for logical tracks 0..71,
+                        FFH for 72..95, then the granules of BOOT/SYS
+                        and DIR/SYS marked (byte 00H = FDH, byte 11H =
+                        FFH); lock-out table FCH for 0..71, FFH for the
+                        rest; C0H..CAH FFH; CBH 21H; CCH..CDH 00H;
+                        CEH..CFH E0H 42H; disk name; date; AUTO
+                        command, 0DH, then 00H to the end
+    Row 171 (HIT)       A2H at 00H, 2CH at 01H
+    Row 172, entry 0    BOOT/SYS:
+                         5E 00 00 00 00 42 4F 4F 54 20 20 20 20 53 59 53
+                         60 7F 1F B2 05 00 00 00 FF FF 00 00 00 00 00 00
+    Row 173, entry 0    DIR/SYS:
+                         5D 00 00 00 00 44 49 52 20 20 20 20 20 53 59 53
+                         A7 1D F9 E5 0A 00 11 01 FF FF 00 00 00 00 00 00
+
+These two entries are, byte for byte, those of the disks examined.
+
+Rows 0..4 take the file BOOT.SYS where one is given: the boot sector
+and with it the two GAT images of rows 3 and 4 (section 5). Where none
+is given, row 0 is 00H FEH 11H followed by 00H, and rows 1..4 stay E5H.
+That is a choice of the program. Such a disk holds files and names its
+directory, but it has no loader and cannot start the machine.
+
+12.2  A new file
+
+Directory entry: the first free one among entries 2..7 of directory
+sector 0, then of sector 1, and so on (codes 40H, 60H .. E0H, 41H ..).
+The first and second entries of the sectors are left to the system, as
+TRSDOS 2.3 leaves them: there the codes 00H..07H and 20H..27H belong to
+the system files and ordinary files go to entries 2..7. The system disk
+examined for this agrees: its seven ordinary files lie at 47H, 63H,
+80H, 82H, 84H, A0H and A7H. A disk therefore takes 48 ordinary files.
+
+    Byte 0        10H
+    Bytes 1, 2    00H
+    Byte 3        length of the file modulo 256
+    Byte 4        00H
+    Bytes 5..15   name and extension
+    Bytes 16..19  96H 42H 96H 42H (no passwords)
+    Bytes 20..21  number of sectors
+    Bytes 22..    the extents, then FFH to the end of the entry
+
+HIT byte: the hash code of the name (algorithm B.1).
+
+Place on the disk: the smallest stretch of free granules that holds the
+whole file; where no stretch does, the largest stretches, in the order
+of the disk. One extent field names at most 32 granules, so a longer
+stretch takes two fields. A file that would need more than four fields
+is not written: the program writes no extended entries.
+
+MER-DOS itself spreads new files over the disk and over the directory
+sectors; by what rule has not been established. Directory and tables do
+not depend on the place.
+
+The sectors take the bytes of the file; the last is filled up with 00H.
+Spare sectors of the last granule keep what they held.
+
+A granule counts as free when its bit is clear in the allocation table
+and in the lock-out table, it lies on the disk, and no directory entry
+names it.
+
+12.3  A deleted file
+
+    Directory entry     32 bytes of 00H
+    HIT byte            00H
+    Allocation table    the bits of its granules cleared, except those
+                        another entry names as well
+    Its sectors         unchanged
+
+The entry is left as the never used entries of the disks examined are,
+and as KILL of TRSDOS 2.3 leaves one. What KILL of MER-DOS leaves in an
+entry has not been seen (appendix C).
+
+12.4  System files
+
+Each of the system files has one place, one directory entry and one set
+of attribute and password bytes: those of sections 4, 8 and 9. The
+program puts a file of such a name there and nowhere else:
+
+    Name        Code   Attr   Codes         Track, granule   Granules
+    ---------   ----   ----   -----------   --------------   --------
+    BOOT/SYS    00H    5EH    7F60H B21FH    0, 0             1
+    DIR/SYS     01H    5DH    1DA7H E5F9H   17, 0             2
+    SYS0/SYS    02H    5FH    29EBH 0E21H    0, 1             3
+    SYS1/SYS    03H    5FH    29EBH 0E21H   16, 0             1
+    SYS2/SYS    04H    5FH    29EBH 0E21H   16, 1             1
+    SYS3/SYS    05H    5FH    29EBH 0E21H   18, 0             1
+    SYS4/SYS    06H    5FH    29EBH 0E21H   18, 1             1
+    SYS5/SYS    07H    5FH    29EBH 0E21H   19, 0             1
+    SYS6/SYS    20H    5FH    29EBH 0E21H   19, 1             3
+
+The entry of BOOT/SYS always states 5 sectors.
+
+12.5  How far this has been tried
+
+The 16 files of a MER-DOS 2.1 system disk were copied out and a new
+image made from them. Compared with the image of the original disk:
+
+    identical       rows 0..19, 160..169 and 180..209 (all system
+                    files); the nine directory entries of the system
+                    files; the lock-out table and bytes C0H..FFH of the
+                    GAT sector (same name, date and AUTO command
+                    given); the contents of all 16 files
+    different       the places of the seven ordinary files on the disk
+                    and in the directory, and with them the allocation
+                    table and the HIT
+
+Not yet tried: starting a Meritum, or a drive emulator, from such an
+image; reading under MER-DOS a file put in by the program; the state of
+a disk after the program has deleted a file from it.
+
+
+
+A.  WORKED EXAMPLES
+
+A.1  A directory entry with three extents
+
+Row 172, entry 5 (directory entry code A0H):
+
+    10 00 00 00 00 46 4F 52 4C 49 42 20 20 52 45 4C
+    96 42 96 42 5B 00 02 0B 09 05 22 00 FF FF FF FF
+
+    10            in use, protection level 0
+    00 (byte 3)   last sector full
+    46..4C        FORLIB/REL
+    96 42 96 42   no passwords
+    5B 00         005BH = 91 sectors = 23296 bytes
+    02 0B         logical track 2, granule 0, 12 granules:
+                  rows 20..79    = disk 1/3  .. 4/8
+    09 05         logical track 9, granule 0, 6 granules:
+                  rows 90..119   = disk 5/1  .. 6/12
+    22 00         logical track 34, granule 0, 1 granule:
+                  rows 340..344  = disk 18/17 .. 19/3
+    FF FF         end
+
+95 sectors are allocated, 91 are in use; the file ends in row 340.
+HIT byte A0H = CAH, the hash code of "FORLIB  REL".
+
+A.2  A short file in the second granule of a track
+
+Row 176, entry 4 (directory entry code 84H):
+
+    10 00 00 03 00 50 4C 20 20 20 20 20 20 42 41 53
+    96 42 96 42 02 00 2E 20 FF FF FF FF FF FF FF FF
+
+    03 (byte 3)   3 bytes used in the last sector
+    50..53        PL/BAS
+    02 00         2 sectors: (2 - 1) x 256 + 3 = 259 bytes
+    2E 20         logical track 46, granule 1, 1 granule:
+                  rows 465..469  = disk 25/16 .. 26/2
+
+A.3  Allocation table bytes
+
+    2FH: FD     logical track 47: granule 0 allocated, granule 1 free
+    30H: FE     logical track 48: granule 0 free, granule 1 allocated
+    31H: FF     logical track 49: full
+    37H: FC     logical track 55: empty
+
+A.4  The GAT sector from CBH
+
+    C0  FF FF FF FF FF FF FF FF FF FF FF 21 00 00 E0 42
+    D0  4D 45 52 2D 44 4F 53 20 39 34 2F 30 33 2F 30 39
+    E0  50 4C 2F 43 4D 44 0D 00 00 00 00 00 00 00 00 00
+
+    version 2.1, master password PASSWORD, name "MER-DOS ",
+    date 94/03/09, AUTO command PL/CMD
+
+
+
+B.  ALGORITHMS
+
+B.1  Hash code of a file name
+
+Input: the 11 bytes of name and extension as stored in the entry
+(8 + 3, space filled).
+
+        H := 0
+        for each of the 11 bytes B, first to last:
+            H := H xor B
+            H := H rotated left by one bit (8 bits, bit 7 to bit 0)
+        if H = 0 then H := 1
+
+    Check values:   "BOOT    SYS"  A2H      "SYS0    SYS"  2EH
+                    "FORLIB  REL"  CAH      "D          "  1DH
+                    "DIR     SYS"  C4H
+
+B.2  Password code
+
+Input: the password in capital letters, filled with spaces to 8
+characters.
+
+        H := FFH
+        L := FFH
+        for each of the 8 bytes C, last to first:
+            T := L xor ((L and 07H) shifted left 5)
+            N := T xor (T shifted right 4) xor C
+            L := ((T shifted left 4) and FFH) xor (T shifted right 3)
+                 xor H
+            H := N
+        code := H x 256 + L         stored L first, then H
+
+    Check values:   "        "  4296H       "PASSWORD"  42E0H
+
+
+
+C.  STATUS OF THIS DESCRIPTION
+
+This description was worked out from disks written by MER-DOS 2.1 and
+from the programs on them, not from the source of the system.
+
+Established on those disks, by agreement of the allocation table, the
+hash table, the directory entries and the contents of every program and
+BASIC file: sections 2, 3, 4, 5, the allocation table and bytes
+CBH..DFH of section 6, sections 7 and 9, in section 8 the bytes 0 (bits
+6, 4, 3), 3, 5..29, and section 10.
+
+Stated as in TRSDOS 2.3 and not seen in use under MER-DOS: the lock-out
+table; the execution of the AUTO command; the meaning of the protection
+levels and of the two passwords of a file; the record length byte;
+extended directory entries (bit 7 of byte 0, byte 1, the FEH link). No
+file with more than four extents was available. The order of the
+sectors on a track was read from one track.
+
+Not established: the use the system makes of rows 3 and 4; the way a
+file is deleted; the rule by which the system chooses the directory
+entry and the place on the disk for a new file; the disk format of
+MER-DOS 1.x, which differs from this one (the utility CONVERT copies
+files between the two).
+
+Section 12 describes what the program MERDOS-TOOLS writes, not what
+MER-DOS writes. Its section 12.5 says how far that has been compared
+with a disk of the system and what remains to be tried.
