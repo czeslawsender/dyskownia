@@ -1,0 +1,11 @@
+4320-imz80-cpm side A: CP/M 2.2 (imz80), 10 files from 4320-imz80-cpm-side-a.img
+  RUTYNY.COM                         2560 bytes
+  DS.BAS                             1792 bytes
+  MBASIC.COM                        24576 bytes
+  F17.COM                            4096 bytes
+  F00.COM                            4096 bytes
+  PIP.COM                            8192 bytes
+  F33.COM                            4096 bytes
+  DF.BAS                              256 bytes
+  GENSYS.COM                        18688 bytes
+  ZSID.COM                          10240 bytes

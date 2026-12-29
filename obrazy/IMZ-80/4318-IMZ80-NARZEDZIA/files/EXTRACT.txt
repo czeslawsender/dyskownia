@@ -1,0 +1,15 @@
+4318-imz80-lista-pds side A: IMZ-80 program menu, 14 files from 4318-imz80-lista-pds-side-a.img
+  254 ZRODLOWY-ROBOCZY               4608 bytes
+  01 ASSEDIT                         8192 bytes
+  02 COMPILER                        8192 bytes
+  03 DEBUGER                         8192 bytes
+  04 COPY                            2048 bytes
+  05 BASIC INTERPRETER              16384 bytes
+  06 SYSTEM OPERACYJNY IMZS - 56K     1024 bytes
+  07 ASSEDIT                         8192 bytes
+  08 COMPILER                        8192 bytes
+  09 DEBUGER                         8704 bytes
+  10 TEST SYSTEMU IMZ-80             8192 bytes
+  11 FORMATOWANIE DYSKIETKI          2048 bytes
+  12 KOPIOWANIE DYSKIETEK            1024 bytes
+  13 CZY DYSK A _ B                  1536 bytes
