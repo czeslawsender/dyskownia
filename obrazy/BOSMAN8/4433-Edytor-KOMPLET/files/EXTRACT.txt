@@ -1,0 +1,13 @@
+4433-pm-edytor-komplet-oryginal-side-a side A: CP/M (Bosman 8), 12 files from 4433-pm-edytor-komplet-oryginal-side-a-side-a.img
+  -CZYTAJ                            1792 bytes
+  AUTOEXEC.SUB                        128 bytes
+  CYRYLICA.COM                       2816 bytes
+  D100.EDT                          16512 bytes
+  E.OV1                             31360 bytes
+  K.EDT                             15488 bytes
+  KOMPLET.COM                        9984 bytes
+  MAKRO.LIB                          5632 bytes
+  O.COM                              1152 bytes
+  PIP.COM                            7424 bytes
+  SH.EDT                            12160 bytes
+  SUBMIT.COM                         1536 bytes

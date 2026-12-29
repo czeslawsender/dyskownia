@@ -1,0 +1,44 @@
+
+               UZUPEÌNIENIE DO OPISU EDYTORA K O M P L E T
+
+
+1.  Wystápienie  w  tekócie  linii  rozpoczynajácej  siå od znaku 1E (linia ta
+    zawiera  parametry  druku),  spowoduje  wysìanie  znaku  nowej  strony  do
+    drukarki.
+   
+2.  Uwagi dotyczáce nakìadki D100.EDT
+2.1 Znaki sterujáce
+    
+    - pomijany  jest  znak  o  kodzie  18  (polecenie ^K^X), ktïry miaì byã w
+      nakìadce D100.EDT wìácznikiem pisma o podwïjnej wysokoóci.
+    - dodatkowo interpretowane sá znaki o kodach:
+        05 (polecenie ^K^E) - druk z podkreóleniem
+        
+        19 (polecenie ^K^Y) - zmiana gåstoóci wierszy.
+                              Za  znakiem  o  kodzie  19  naleûy  wpisaã znak,
+                              okreólajácy  gåstoóã  wierszy, o kodzie:
+                              27 (')  dla 10   wierszy/cal
+                              2C (,)  dla  6   wierszy/cal
+                              2E (.)  dla  5   wierszy/cal
+                              35 (5)  dla  3.3 wierszy/cal.
+      W  celu  dopisania  znaku  o  kodzie  np.  27  moûna  teû uûyã polecenia
+      CTRL-K27.
+
+2.2 Drukowanie tekstïw, wykorzystujácych dodatkowe alfabety znakïw, wykonywane
+    jest w sposïb graficzny.
+
+    - proste  rysunki  (program  RYSUJ),  wskazane  drukowanie  z gåstoóciá 
+      10 wierszy/cal.
+    - cyrylica, wskazane drukowanie z gåstoóciá 5 wierszy/cal.
+    
+2.3 Drukowanie tekstïw z gåstoóciá 6 wierszy/cal
+    
+    - drukowanie w/g podstawowego alfabetu
+      1. znaki: Ã Ó Û Ú bådá obniûone.
+      2. pomijany jest znak ustawiajácy podkreólenie.
+
+    - drukowanie w/g dodatkowego alfabetu - cyrylicy
+      1. nie bådá drukowane dolne czåóci znakïw.
+      2. pomijany jest znak ustawiajácy podkreólenie.
+      
+    
